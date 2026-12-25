@@ -362,11 +362,7 @@ on-mode-changed = []
     """]
 
     ##: semihyper+w -- launch web browser
-    #
-    # XXX: this weird `open ...` invocation is the only way i've found that
-    # opens new new windows in the same workspace at least some of the time,
-    # though it still sometimes opens in the last active workspace anyway.
-    ctrl-cmd-alt-w = ['exec-and-forget open -na "Firefox" --args --new-window']
+    ctrl-cmd-alt-w = 'exec-and-forget launch_firefox.sh'
 
     # TODO: semihyper+space -- open Application picker
 
@@ -430,7 +426,7 @@ on-mode-changed = []
     t = ["""\
         exec-and-forget osascript -e 'tell application "iTerm2" to create window with default profile'
     """, 'mode main']
-    w = ['exec-and-forget open -na "Firefox" --args --new-window', 'mode main']
+    w = ['exec-and-forget launch_firefox.sh', 'mode main']
 
 ## MARK: 'resize/move' mode
 [mode.resize-move.binding]
