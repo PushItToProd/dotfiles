@@ -96,6 +96,18 @@ sketchybar --add item clock right \
            --set mempressure update_freq=30 icon= script="$PLUGIN_DIR/memory_pressure.sh" \
            --add item mempressure right
 
+##### AeroSpace Mode Indicator #####
+# Hidden in main mode. This is the last item added on the right so that it sits
+# at the inner end of the group and doesn't move other items when it appears.
+sketchybar --add event aerospace_mode_change \
+           --add item aerospace_mode right \
+           --set aerospace_mode drawing=off icon.drawing=off \
+                 label.color=0xff000000 \
+                 background.color=0xffffb454 \
+                 background.corner_radius=5 background.height=25 \
+                 script="$PLUGIN_DIR/aerospace_mode.sh" \
+           --subscribe aerospace_mode aerospace_mode_change
+
 ##### Aerospace Space Listing and Indicators #####
 sketchybar --add event aerospace_workspace_change
 
