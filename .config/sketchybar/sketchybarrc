@@ -130,9 +130,10 @@ for sid in $(aerospace list-workspaces --all); do
 done
 
 # This hidden item updates all of the workspace items above, including hiding
-# the ones that are empty and inactive.
+# the ones that are empty and inactive. It also runs on a timer (update_freq)
+# because AeroSpace has no event for a background window closing.
 sketchybar --add item aerospace_workspaces left \
-           --set aerospace_workspaces drawing=off \
+           --set aerospace_workspaces drawing=off update_freq=5 \
                  script="$PLUGIN_DIR/aerospace.sh ${workspaces[*]}" \
            --subscribe aerospace_workspaces aerospace_workspace_change
 

@@ -30,8 +30,8 @@ after-startup-command = [
 
 # Refresh Sketchybar's workspace list. Windows opening, closing, and moving also
 # affect the list, so on-focus-changed and on-window-detected trigger it too.
-# AeroSpace has no callback for closed windows, but closing one usually changes
-# focus.
+# AeroSpace has no callback for closed windows, so the Sketchybar item also
+# refreshes on a timer to catch background windows closing.
 exec-on-workspace-change = ['/bin/bash', '-c',
     'sketchybar --trigger aerospace_workspace_change'
 ]
