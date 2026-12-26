@@ -10,6 +10,7 @@
 
 Hard dependencies
 
+- Bash 4+ (`brew install bash`) - the scripts use associative arrays, which the Bash included with macOS doesn't support
 - AeroSpace - an awesome tiling window manager for macOS
 - aerospace-marks - emulation of i3's vim-style marks
 - choose-gui - analogue of Rofi (a scriptable popup menu/navigation thing) but for macOS
