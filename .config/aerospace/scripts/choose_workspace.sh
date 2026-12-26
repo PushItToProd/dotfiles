@@ -76,12 +76,11 @@ list_all_workspace_windows() {
   declare -A workspace_windows
   aerospace::list_workspace_windows | group_by_workspace workspace_windows
 
-  local ws apps title
+  local ws apps
   for ws in "${!workspace_windows[@]}"; do
     apps="${workspace_windows["$ws"]}"
-    title="$(get_workspace_title "$ws")"
-    printf '%s | %s%s\n' "$ws" "${title:+[$title] }" "$apps"
-  done | sort
+    printf '%s | %s\n' "$ws" "$apps"
+  done | sort -n | add_workspace_titles
 }
 
 main() {
@@ -94,7 +93,8 @@ main() {
 
   selection="$(list_all_workspace_windows | choose -zp "Select a workspace" -w 50 -n 20)"
   IFS=$'|' read -r workspace_id _ <<<"$selection"
-  workspace_id=$(trim_string "$workspace_id")
+  # drop the title, if there is one
+  workspace_id=$(trim_string "${workspace_id%% \[*}")
 
   if [[ "$1" == test ]]; then
     echo "You selected: '$workspace_id'"

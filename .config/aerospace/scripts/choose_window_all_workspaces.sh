@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# choose_window.sh uses choose-gui to display a list of windows open in the
-# current AeroSpace workspace. The selected window is then focused.
+# choose_window_all_workspaces.sh uses choose-gui to display a list of windows
+# open in all AeroSpace workspaces. The selected window is then focused.
 
 PROGDIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
@@ -23,7 +23,7 @@ main() {
   mapfile aerospace_windows <<<"$aerospace_windows_str"
 
   # remove the first field (window ID) from each displayed option
-  display_text=$(remove_first_field_from_lines <<<"$aerospace_windows_str")
+  display_text=$(remove_first_field_from_lines <<<"$aerospace_windows_str" | add_workspace_titles)
 
   # get the selection index
   selection="$(choose -izp "Select a window (all workspaces)" -w 50 -n 20 <<< "$display_text")"

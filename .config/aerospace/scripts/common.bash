@@ -51,6 +51,32 @@ archive_workspace_title() {
       >>"$CLEARED_WORKSPACE_TITLES_DIR/cleared.log"
 }
 
+# Maximum length of workspace titles in the choose pickers.
+MAX_PICKER_TITLE_LEN=12
+
+# Read "WORKSPACE | ..." lines and rewrite them as "WORKSPACE [TITLE] | ...",
+# padding the first column so that the ones after it stay aligned.
+add_workspace_titles() {
+  local line ws title label width=0
+  local labels=() rests=()
+
+  while IFS= read -r line; do
+    ws="$(trim_string "${line%%|*}")"
+    rests+=("${line#*|}")
+
+    title="$(truncate_str "$(get_workspace_title "$ws")" "$MAX_PICKER_TITLE_LEN")"
+    label="$ws${title:+ [$title]}"
+    labels+=("$label")
+    if (( ${#label} > width )); then width="${#label}"; fi
+  done
+
+  local i
+  for i in "${!labels[@]}"; do
+    label="${labels[$i]}"
+    printf '%s%*s |%s\n' "$label" "$(( width - ${#label} ))" '' "${rests[$i]}"
+  done
+}
+
 remove_first_field_from_lines() {
   sed 's/[^|]* \| //'
 }
