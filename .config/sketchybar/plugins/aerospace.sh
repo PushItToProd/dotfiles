@@ -6,6 +6,12 @@
 ## Uncomment this line to enable debug logging:
 # AEROSPACE_SKETCHYBAR_DEBUG=1
 
+# Provides get_workspace_title and truncate_str.
+# shellcheck source=../../aerospace/scripts/common.bash
+source "$HOME/.config/aerospace/scripts/common.bash"
+
+MAX_WORKSPACE_TITLE_LEN=12
+
 # TODO: Try finding a good way to hide labels for workspaces that are inactive.
 # I tried using label.drawing=off, but that adds weird amounts of space between
 # the labels that are visible.
@@ -24,6 +30,16 @@ has_open_windows() {
 # $is_focused_workspace.
 is_focused_workspace() {
   [[ "$is_focused_workspace" ]]
+}
+
+# Print the workspace name, followed by its title if it has one.
+workspace_label() {
+  local title
+  title="$(get_workspace_title "$ws_name")"
+  printf '%s' "$ws_name"
+  if [[ "$title" ]]; then
+    printf ' %s' "$(truncate_str "$title" "$MAX_WORKSPACE_TITLE_LEN")"
+  fi
 }
 
 # Generate formatting params for the sketchybar item corresponding to ws_name.
@@ -62,6 +78,7 @@ update_sketchybar() {
   fi
 
   params=(
+    label="$(workspace_label)"
     background.drawing="$bg_drawing"
     label.color="$label_color"
     label.font.style="$label_font_style"
@@ -78,12 +95,12 @@ check_workspace_state() {
   # in aerospace.toml.
   #
   # This file contains a list of workspace names in the format "ws:NAME" -- e.g.
-  # "ws:1", "ws:2", etc. This allows us to uniquely match workspace names by
-  # searching for "ws:$1" below.
-  active_workspaces="$(</tmp/aerospace_active_workspaces.txt)"
+  # "ws:1", "ws:2", etc. Matches below include the surrounding newlines so that
+  # "ws:10" doesn't match "ws:100".
+  active_workspaces=$'\n'"$(<"$ACTIVE_WORKSPACES_FILE")"$'\n'
 
   has_open_windows=
-  if [[ "$active_workspaces" == *"ws:$ws_name"* ]]; then
+  if [[ "$active_workspaces" == *$'\n'"ws:$ws_name"$'\n'* ]]; then
     has_open_windows=1
   fi
 
@@ -91,7 +108,7 @@ check_workspace_state() {
   # When sketchybar is restarted/reloaded, FOCUSED_WORKSPACE will be unset.
   # Therefore, iff FOCUSED_WORKSPACE is null, we check the active workspaces
   # file to see if this workspace is focused.
-  if [[ "$FOCUSED_WORKSPACE" == "$ws_name" || ( ! "$FOCUSED_WORKSPACE" && "$active_workspaces" == *"focused:$ws_name"* ) ]]; then
+  if [[ "$FOCUSED_WORKSPACE" == "$ws_name" || ( ! "$FOCUSED_WORKSPACE" && "$active_workspaces" == *$'\n'"focused:$ws_name"$'\n'* ) ]]; then
     is_focused_workspace=1
   fi
 }

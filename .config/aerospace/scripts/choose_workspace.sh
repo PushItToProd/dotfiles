@@ -76,10 +76,11 @@ list_all_workspace_windows() {
   declare -A workspace_windows
   aerospace::list_workspace_windows | group_by_workspace workspace_windows
 
-  local ws apps
+  local ws apps title
   for ws in "${!workspace_windows[@]}"; do
     apps="${workspace_windows["$ws"]}"
-    printf '%s | %s\n' "$ws" "$apps"
+    title="$(get_workspace_title "$ws")"
+    printf '%s | %s%s\n' "$ws" "${title:+[$title] }" "$apps"
   done | sort
 }
 

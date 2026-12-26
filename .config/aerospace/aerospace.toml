@@ -368,6 +368,8 @@ on-mode-changed = ['exec-and-forget sketchybar --trigger aerospace_mode_change']
 
     ##: semihyper+backtick -- choose workspace from list
     ctrl-cmd-alt-backtick = 'exec-and-forget "choose_workspace.sh"'
+    ##: hyper+g -- set or clear the focused workspace's title
+    ctrl-cmd-alt-shift-g = 'exec-and-forget aerospace_retitle.sh'
     ##: hyper+backtick -- choose window from list (all workspaces)
     ctrl-cmd-alt-shift-backtick = 'exec-and-forget "choose_window_all_workspaces.sh"'
     ##: cmd+shift+backtick -- choose window from list (all workspaces)
