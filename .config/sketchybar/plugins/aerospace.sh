@@ -1,132 +1,105 @@
 #!/usr/bin/env bash
-# This is a callback script to be called for sketchybar items corresponding to
-# each AeroSpace workspace. It updates each item's styling based on the state of
-# the item's workspace.
+# Update the whole AeroSpace workspace list in sketchybar.
+#
+# usage: aerospace.sh WORKSPACE...
+#
+# The arguments are the workspaces that have a sketchybar item. A workspace is
+# shown if it has windows or is active, meaning focused or visible on any
+# monitor. The title of a workspace that's empty and inactive is cleared.
+#
+# One hidden item runs this script for the entire list, so each event costs one
+# set of AeroSpace queries and one sketchybar call instead of one per workspace.
 
-## Uncomment this line to enable debug logging:
-# AEROSPACE_SKETCHYBAR_DEBUG=1
-
-# Provides get_workspace_title and truncate_str.
+# Provides the workspace title functions and truncate_str.
 # shellcheck source=../../aerospace/scripts/common.bash
 source "$HOME/.config/aerospace/scripts/common.bash"
 
 MAX_WORKSPACE_TITLE_LEN=12
 
-# TODO: Try finding a good way to hide labels for workspaces that are inactive.
-# I tried using label.drawing=off, but that adds weird amounts of space between
-# the labels that are visible.
+# Sets of workspace names, filled in by query_workspaces.
+declare -A focused active occupied
 
-# Check whether this item's workspace has open windows.
-#
-# Preconditions: check_workspace_state must be run first to set
-# $has_open_windows.
-has_open_windows() {
-  [[ "$has_open_windows" ]]
+# Returns nonzero if AeroSpace can't be queried.
+query_workspaces() {
+  local workspaces windows ws is_focused is_visible
+
+  workspaces="$(aerospace list-workspaces --all \
+    --format '%{workspace}|%{workspace-is-focused}|%{workspace-is-visible}')" || return
+  windows="$(aerospace list-windows --all --format '%{workspace}')" || return
+
+  while IFS='|' read -r ws is_focused is_visible; do
+    [[ "$ws" ]] || continue
+    if [[ "$is_focused" == true ]]; then focused["$ws"]=1; fi
+    if [[ "$is_focused" == true || "$is_visible" == true ]]; then active["$ws"]=1; fi
+  done <<<"$workspaces"
+
+  while read -r ws; do
+    if [[ "$ws" ]]; then occupied["$ws"]=1; fi
+  done <<<"$windows"
+
+  # Some workspace is always focused, so finding none means the output was bad.
+  (( ${#focused[@]} ))
 }
 
-# Check whether this item's workspace is currently focused.
-#
-# Preconditions: check_workspace_state must be run first to set
-# $is_focused_workspace.
-is_focused_workspace() {
-  [[ "$is_focused_workspace" ]]
+clear_unused_titles() {
+  # Windows can all disappear from AeroSpace temporarily, such as while the
+  # screen is locked, so having no windows anywhere isn't a reason to clear
+  # titles.
+  (( ${#occupied[@]} )) || return
+
+  local file ws
+  for file in "$WORKSPACE_TITLES_DIR"/*; do
+    [[ -f "$file" ]] || continue
+    ws="${file##*/}"
+    if [[ ! "${occupied["$ws"]}" && ! "${active["$ws"]}" ]]; then
+      archive_workspace_title "$ws"
+    fi
+  done
 }
 
 # Print the workspace name, followed by its title if it has one.
 workspace_label() {
   local title
-  title="$(get_workspace_title "$ws_name")"
-  printf '%s' "$ws_name"
+  title="$(get_workspace_title "$1")"
+  printf '%s' "$1"
   if [[ "$title" ]]; then
     printf ' %s' "$(truncate_str "$title" "$MAX_WORKSPACE_TITLE_LEN")"
   fi
 }
 
-# Generate formatting params for the sketchybar item corresponding to ws_name.
 update_sketchybar() {
-  # Set default properties for each attribute to be sure they're always set.
-  # BEWARE: Make sure to add properties here.
-  bg_drawing=off
-  label_color=0xffdddddd
-  label_font_style=Italic
+  local ws args=()
+  for ws in "$@"; do
+    args+=(--set "space.WS$ws")
 
-  # TODO: For now, we include the focused workspace here, but ideally I'd like
-  # to find a way leave the workspace label gray and italic until it has open
-  # windows. However, since this script only gets run when the focused workspace
-  # changes, it won't update the active workspace.
+    if [[ ! "${occupied["$ws"]}" && ! "${active["$ws"]}" ]]; then
+      # This hides the entire item, unlike label.drawing=off, which leaves a gap.
+      args+=(drawing=off)
+      continue
+    fi
 
-  # if has_open_windows; then
-  if has_open_windows || is_focused_workspace; then
-    # If the workspace has open windows, make its label white and bold.
-    echo "Workspace $ws_name has open windows and/or is focused"
-    label_color=0xffffffff
-    label_font_style=Bold
-  else
-    # If the workspace has no open windows, make its label grey and italic.
-    echo "Workspace $ws_name has no open windows and is not focused"
-    label_color=0xffdddddd
-    label_font_style=Italic
-  fi
+    args+=(drawing=on label="$(workspace_label "$ws")")
+    if [[ "${focused["$ws"]}" ]]; then
+      args+=(background.drawing=on)
+    else
+      args+=(background.drawing=off)
+    fi
+    if [[ "${occupied["$ws"]}" ]]; then
+      args+=(label.color=0xffffffff label.font.style=Bold)
+    else
+      args+=(label.color=0xffdddddd label.font.style=Italic)
+    fi
+  done
 
-  if is_focused_workspace; then
-    # Draw a background for the focused workspace item only.
-    echo "Workspace $ws_name is focused"
-    bg_drawing=on
-  else
-    echo "Workspace $ws_name is not focused"
-    bg_drawing=off
-  fi
-
-  params=(
-    label="$(workspace_label)"
-    background.drawing="$bg_drawing"
-    label.color="$label_color"
-    label.font.style="$label_font_style"
-  )
-
-  sketchybar --set "$NAME" "${params[@]}"
-}
-
-# Read the active workspaces file and update globals with the state of the
-# focused workspace.
-check_workspace_state() {
-  # aerospace_active_workspaces.txt is updated by _update_active_workspaces.sh,
-  # which should be invoked in exec-on-workspace-change and after-startup-command
-  # in aerospace.toml.
-  #
-  # This file contains a list of workspace names in the format "ws:NAME" -- e.g.
-  # "ws:1", "ws:2", etc. Matches below include the surrounding newlines so that
-  # "ws:10" doesn't match "ws:100".
-  active_workspaces=$'\n'"$(<"$ACTIVE_WORKSPACES_FILE")"$'\n'
-
-  has_open_windows=
-  if [[ "$active_workspaces" == *$'\n'"ws:$ws_name"$'\n'* ]]; then
-    has_open_windows=1
-  fi
-
-  is_focused_workspace=
-  # When sketchybar is restarted/reloaded, FOCUSED_WORKSPACE will be unset.
-  # Therefore, iff FOCUSED_WORKSPACE is null, we check the active workspaces
-  # file to see if this workspace is focused.
-  if [[ "$FOCUSED_WORKSPACE" == "$ws_name" || ( ! "$FOCUSED_WORKSPACE" && "$active_workspaces" == *$'\n'"focused:$ws_name"$'\n'* ) ]]; then
-    is_focused_workspace=1
+  if (( ${#args[@]} )); then
+    sketchybar "${args[@]}"
   fi
 }
 
 main() {
-  if [[ "$AEROSPACE_SKETCHYBAR_DEBUG" ]]; then
-    exec >"/tmp/sketchybar_aerospace_plugin_$1.log" 2>&1
-  fi
-
-  # echo "===== $(date) -- ws_name=$1 ====="
-  # set -x
-
-  ws_name="$1"
-
-  check_workspace_state
-  update_sketchybar
-
-  set +x
+  query_workspaces || fatal "couldn't query AeroSpace - leaving the workspace list alone"
+  clear_unused_titles
+  update_sketchybar "$@"
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   main "$@"

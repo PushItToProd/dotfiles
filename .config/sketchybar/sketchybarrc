@@ -113,21 +113,28 @@ sketchybar --add event aerospace_workspace_change
 
 # XXX: If we add/remove workspaces at runtime, they won't appear in sketchybar
 # until it's reloaded. Not sure if there's a good way to fix this.
+workspaces=()
 for sid in $(aerospace list-workspaces --all); do
+    workspaces+=("$sid")
     # sketchybar won't show items with an identifier like `space.1`, so we add
     # the prefix "WS" to make numbered workspaces appear properly
     ssid="WS$sid"
     sketchybar --add item space."$ssid" left \
-        --subscribe space."$ssid" aerospace_workspace_change \
         --set space."$ssid" \
         background.color=0x44ffffff \
         background.corner_radius=5 \
         background.height=20 \
         background.drawing=off \
         label="$sid" \
-        click_script="aerospace workspace $sid" \
-        script="$CONFIG_DIR/plugins/aerospace.sh $sid"
+        click_script="aerospace workspace $sid"
 done
+
+# This hidden item updates all of the workspace items above, including hiding
+# the ones that are empty and inactive.
+sketchybar --add item aerospace_workspaces left \
+           --set aerospace_workspaces drawing=off \
+                 script="$PLUGIN_DIR/aerospace.sh ${workspaces[*]}" \
+           --subscribe aerospace_workspaces aerospace_workspace_change
 
 ##### Force all scripts to run the first time (never do this in a script) #####
 sketchybar --update

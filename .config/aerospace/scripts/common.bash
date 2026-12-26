@@ -7,11 +7,13 @@ PROGDIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 source "$PROGDIR/common.bash"
 HOWTOINCLUDE
 
-: "${ACTIVE_WORKSPACES_FILE="/tmp/aerospace_active_workspaces.txt"}"
-
 # Holds one file per titled workspace. Each file is named after its workspace
 # and contains the title.
 : "${WORKSPACE_TITLES_DIR="$HOME/.local/state/aerospace/workspace_titles"}"
+
+# Holds the last automatically cleared title of each workspace, in the same
+# format, along with a log of when each title was cleared.
+: "${CLEARED_WORKSPACE_TITLES_DIR="$HOME/.local/state/aerospace/cleared_workspace_titles"}"
 
 trim_string() {
     # Usage: trim_string "   example   string    " (emits "example string")
@@ -37,6 +39,16 @@ set_workspace_title() {
   else
     rm -f "$file"
   fi
+}
+
+# Clear a workspace's title, keeping a copy so it can be recovered.
+archive_workspace_title() {
+  local title
+  title="$(get_workspace_title "$1")"
+  mkdir -p "$CLEARED_WORKSPACE_TITLES_DIR" \
+    && mv -f "$WORKSPACE_TITLES_DIR/$1" "$CLEARED_WORKSPACE_TITLES_DIR/$1" \
+    && printf '%s cleared title of workspace %s: %s\n' "$(date -Iseconds)" "$1" "$title" \
+      >>"$CLEARED_WORKSPACE_TITLES_DIR/cleared.log"
 }
 
 remove_first_field_from_lines() {

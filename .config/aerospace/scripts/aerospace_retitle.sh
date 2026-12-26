@@ -3,7 +3,8 @@
 #
 # AeroSpace can't rename workspaces, so titles are stored separately (see
 # common.bash) and shown next to the workspace's real name in sketchybar and
-# choose_workspace.sh. Titles last until they're cleared.
+# choose_workspace.sh. The sketchybar plugin clears a workspace's title once the
+# workspace is empty and inactive.
 
 PROGDIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
@@ -69,8 +70,7 @@ main() {
   set_workspace_title "$workspace" "$new_title" \
     || fatal "couldn't save the title for workspace $workspace"
 
-  sketchybar --trigger aerospace_workspace_change \
-    FOCUSED_WORKSPACE="$(aerospace list-workspaces --focused)"
+  sketchybar --trigger aerospace_workspace_change
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   main "$@"
