@@ -20,6 +20,13 @@ MAX_WORKSPACE_TITLE_LEN=12
 declare -A focused active occupied
 
 # Returns nonzero if AeroSpace can't be queried.
+#
+# Known limitation: a query that succeeds but returns an incomplete list isn't
+# detected. Missing workspaces would be hidden and lose their titles. Don't fix
+# that by skipping every workspace missing from list-workspaces, because AeroSpace
+# also drops empty workspaces that aren't in persistent-workspaces, and their
+# titles would never be cleared. Requiring two matching results in a row, as
+# described in clear_unused_titles, would handle a brief incomplete result.
 query_workspaces() {
   local workspaces windows ws is_focused is_visible
 
@@ -45,6 +52,13 @@ clear_unused_titles() {
   # Windows can all disappear from AeroSpace temporarily, such as while the
   # screen is locked, so having no windows anywhere isn't a reason to clear
   # titles.
+  #
+  # Known limitation: this doesn't help if only some windows are missing, such as
+  # while AeroSpace is starting. Workspaces whose windows haven't appeared yet
+  # would lose their titles. cleared.log in CLEARED_WORKSPACE_TITLES_DIR would
+  # show several titles cleared at about the same time. A fix would be to save
+  # the list of unused workspaces between runs and only clear titles for ones
+  # that were also unused in the previous run.
   (( ${#occupied[@]} )) || return
 
   local file ws
@@ -96,6 +110,11 @@ update_sketchybar() {
   fi
 }
 
+# Known limitation: events can start overlapping runs, and a slower run can apply
+# older state after a newer one. The bar could highlight the wrong workspace until
+# the next timed refresh, or a title set on an empty workspace could be cleared
+# right away. A fix would be to take a lock here and in aerospace_retitle.sh, and
+# query AeroSpace only after getting it.
 main() {
   query_workspaces || fatal "couldn't query AeroSpace - leaving the workspace list alone"
   clear_unused_titles
